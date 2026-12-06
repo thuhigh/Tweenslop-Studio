@@ -228,8 +228,8 @@ textarea{width:100%;height:150px;background:var(--sv);color:var(--tx);border:0;b
 
   <details class="sec" id="s-pj"><summary>Dự án Alight Motion</summary>
     <div class="bd">
-      <p class="hp">Đưa vạch đỏ vào Alight Motion.</p><ol class="steps"><li>Nhập file .alight.</li><li>Mở nhạc để đo beat.</li><li>Bấm Xuất, đổi .zip thành .alight.</li></ol>
-      <div class="row"><label class="btn prime">Nhập file .alight<input type="file" id="al" accept=".alight,.zip"></label></div>
+      <p class="hp">Đưa vạch đỏ vào Alight Motion.</p><ol class="steps"><li>Nhập file .alight hoặc .xml.</li><li>Mở nhạc để đo beat.</li><li>Bấm Xuất (.xml xuất ra .xml, .alight xuất ra .zip rồi đổi thành .alight).</li></ol>
+      <div class="row"><label class="btn prime">Nhập file .alight / .xml<input type="file" id="al" accept=".alight,.zip,.xml,application/xml,text/xml"></label></div>
       <label class="chk"><input type="checkbox" id="ext"> Kéo dài dự án theo độ dài nhạc</label>
       <div id="almsg">Bookmark cũ sẽ được thay bằng vạch mới.</div>
     </div>
@@ -254,7 +254,7 @@ textarea{width:100%;height:150px;background:var(--sv);color:var(--tx);border:0;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),HOP=512,vid=$('vid');let BEAT='#c62839',TC={};
-let onset=null,smartB=[],buf=null,sr=44100,flux=[],peaks=[],beats=[],manual=new Set(),removed=new Set(),fr=[],grid=null,tickOn=true,actx=null,last=0,alZip=null,alXml='',alName='du-an',shapeKind='square',shapeColor='#86d65a';
+let onset=null,smartB=[],buf=null,sr=44100,flux=[],peaks=[],beats=[],manual=new Set(),removed=new Set(),fr=[],grid=null,tickOn=true,actx=null,last=0,alZip=null,alXml='',alIsXml=false,alName='du-an',shapeKind='square',shapeColor='#86d65a';
 let pps=140,demoOn=false,demoT=0,demoL=0,mo=false,xd=false,trial=0;
 const CV={sc:[.02,-.19,.01,1.6],rt:[1,-.01,1,1.6],sw:[.96,-.6,1,1.6]},DEF=JSON.parse(JSON.stringify(CV));
 function bez(c,x){if(x<=0)return 0;if(x>=1)return 1;let a=0,b=1,t=x;for(let i=0;i<24;i++){t=(a+b)/2;const u=1-t,X=3*u*u*t*c[0]+3*u*t*t*c[2]+t*t*t;if(X<x)a=t;else b=t}const u=1-t;return 3*u*u*t*c[1]+3*u*t*t*c[3]+t*t*t}
@@ -295,7 +295,7 @@ const EN=Object.assign(Object.create(null),{
 'Đã đặt {n} bookmark và tải file về. Đổi đuôi .zip thành .alight rồi nhập vào Alight Motion.':'Set {n} bookmarks and downloaded the file. Rename .zip to .alight, then import it into Alight Motion.',
 'Đã đặt {n} bookmark. Đổi đuôi .zip thành .alight rồi nhập vào Alight Motion.':'Set {n} bookmarks. Rename .zip to .alight, then import it into Alight Motion.',
 'Đã đặt {n} bookmark ({k} beat nằm ngoài độ dài dự án nên bị bỏ, bật "Kéo dài" nếu muốn giữ). Đổi đuôi .zip thành .alight rồi nhập vào Alight Motion.':'Set {n} bookmarks ({k} beats fall outside the project length and were dropped; turn on "Extend" to keep them). Rename .zip to .alight, then import it into Alight Motion.',
-'Bạn đã huỷ lưu file.':'You cancelled saving the file.','Không lưu được file: {e}':"Couldn't save the file: {e}",'lỗi không rõ':'unknown error','Đã xuất file':'File exported'});
+'Bạn đã huỷ lưu file.':'You cancelled saving the file.','Không lưu được file: {e}':"Couldn't save the file: {e}",'lỗi không rõ':'unknown error','Đã xuất file':'File exported','Nhập file .alight / .xml':'Import .alight / .xml file','Nhập file .alight hoặc .xml.':'Import an .alight or .xml file.','Bấm Xuất (.xml xuất ra .xml, .alight xuất ra .zip rồi đổi thành .alight).':'Press Export (.xml exports as .xml; .alight exports as .zip, rename it to .alight).','Chưa nhập file .alight hoặc .xml.':'No .alight or .xml file imported yet.','Không đọc được file này. Cần file .alight hoặc .xml xuất từ Alight Motion.':"Couldn't read this file. It must be an .alight or .xml file exported from Alight Motion.",'Đã đặt {n} bookmark. Nhập file .xml vào Alight Motion.':'Set {n} bookmarks. Import the .xml file into Alight Motion.','Đã đặt {n} bookmark ({k} beat nằm ngoài độ dài dự án nên bị bỏ, bật "Kéo dài" nếu muốn giữ). Nhập file .xml vào Alight Motion.':'Set {n} bookmarks ({k} beats fall outside the project length and were dropped; turn on "Extend" to keep them). Import the .xml file into Alight Motion.'});
 let lang='vi',msgA=null,amA=null,toastT=0;
 const Tx=(s,o)=>{const r=lang==='en'&&EN[s]||s;return o?r.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m):r};
 const msg=(s,o)=>{msgA=s?[s,o]:null;$('msg').textContent=s?Tx(s,o):''},am=(s,o)=>{amA=[s,o];$('almsg').textContent=Tx(s,o)},
@@ -386,7 +386,7 @@ function track(o,hs,bpm,tight){const n=o.length;if(!n)return[];const T=60/bpm/hs
   return r.map(i=>i*hs)}
 
 async function loadFile(file){if(!file)return;
-  if(/\.(alight|zip)$/i.test(file.name))return importAl(file);
+  if(/\.(alight|zip|xml)$/i.test(file.name))return importAl(file);
   $('empty').hidden=true;$('pick').hidden=true;msg('Đang phân tích âm thanh…');
   vid.src=URL.createObjectURL(file);vid.style.display=file.type.startsWith('video')?'block':'none';
   try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();buf=await actx.decodeAudioData(await file.arrayBuffer())}
@@ -529,23 +529,31 @@ vid.addEventListener('seeked',()=>{last=vid.currentTime});requestAnimationFrame(
 
 /* ---- dự án Alight Motion ---- */
 async function importAl(f){goTab('pj');
-  try{alZip=await JSZip.loadAsync(await f.arrayBuffer());alXml=await alZip.file('scene.xml').async('string');alName=f.name.replace(/\.(alight|zip)$/i,'');
+  try{const isX=/\.xml$/i.test(f.name);let zip=null,xml;
+    if(isX){xml=await f.text();if(xml.charCodeAt(0)===0xFEFF)xml=xml.slice(1);if(!/<scene\b/.test(xml))throw 0}
+    else{zip=await JSZip.loadAsync(await f.arrayBuffer());xml=await zip.file('scene.xml').async('string')}
+    alZip=zip;alXml=xml;alIsXml=isX;alName=f.name.replace(/\.(alight|zip|xml)$/i,'');
     const old=[...alXml.matchAll(/<bookmark t="(\d+)"/g)].length,fp=(alXml.match(/\sfps="(\d+)"/)||[])[1];if(['24','30','60'].includes(fp)){$('fps').value=fp;rebuild()}
     const o={n:alName,o:old,f:fp||'?',b:beats.length};am(buf?'Đã nhập "{n}": {o} bookmark cũ, {f} FPS. Bấm Xuất để thay bằng {b} beat.':'Đã nhập "{n}": {o} bookmark cũ, {f} FPS. Hãy mở nhạc hoặc video để đo beat.',o)}
-  catch(err){alZip=null;am('Không đọc được file này. Cần file .alight xuất từ Alight Motion.')}}
+  catch(err){alZip=null;alXml='';alIsXml=false;am('Không đọc được file này. Cần file .alight hoặc .xml xuất từ Alight Motion.')}}
 $('al').addEventListener('change',e=>{const f=e.target.files[0];if(f)importAl(f)});
 $('xp').onclick=async()=>{goTab('pj');
-  if(!alZip)return am('Chưa nhập file .alight.');if(!beats.length)return am('Chưa có beat. Hãy mở nhạc hoặc video trước.');
+  if(!alXml)return am('Chưa nhập file .alight hoặc .xml.');if(!beats.length)return am('Chưa có beat. Hãy mở nhạc hoặc video trước.');
   let x=alXml.replace(/[ \t]*<bookmark [^>]*\/>\r?\n?/g,'');const tt=+(x.match(/totalTime="(\d+)"/)||[])[1]||0,dur=buf?ms(buf.duration):0,ext=$('ext').checked;
   const ts=[...new Set(beats.map(ms))].filter(v=>v>=0&&(ext||v<=tt));if(ext&&dur>tt)x=x.replace(/totalTime="\d+"/,'totalTime="'+dur+'"');
   x=x.replace(/<scene\b[^>]*>\r?\n?/,s=>s+ts.map(v=>'  <bookmark t="'+v+'" />\n').join(''));
-  const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-  const man=(await alZip.file('manifest.json').async('string')).replace(/("sceneSha256"\s*:\s*")[0-9a-f]+/,(m,a)=>a+hash);
-  const z=new JSZip();z.file('scene.xml',x);z.file('manifest.json',man);
-  for(const n of Object.keys(alZip.files)){const o=alZip.files[n];if(!o.dir&&n!=='scene.xml'&&n!=='manifest.json')z.file(n,await o.async('uint8array'))}
-  const blob=await z.generateAsync({type:'blob',compression:'DEFLATE'}),d=window.claude&&await claude.use('downloads');
-  if(!d){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=alName+'-beat.zip';a.click();xd=true;stp();toast('Đã xuất file');return am('Đã đặt {n} bookmark và tải file về. Đổi đuôi .zip thành .alight rồi nhập vào Alight Motion.',{n:ts.length})}
-  try{await d.save({filename:alName+'-beat.zip',data:blob});xd=true;stp();toast('Đã xuất file');const k=beats.length-ts.length;am(k>0?'Đã đặt {n} bookmark ({k} beat nằm ngoài độ dài dự án nên bị bỏ, bật "Kéo dài" nếu muốn giữ). Đổi đuôi .zip thành .alight rồi nhập vào Alight Motion.':'Đã đặt {n} bookmark. Đổi đuôi .zip thành .alight rồi nhập vào Alight Motion.',{n:ts.length,k})}
+  let blob,fn;
+  if(alIsXml){blob=new Blob([x],{type:'application/xml'});fn=alName+'-beat.xml'}
+  else{
+    const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const man=(await alZip.file('manifest.json').async('string')).replace(/("sceneSha256"\s*:\s*")[0-9a-f]+/,(m,a)=>a+hash);
+    const z=new JSZip();z.file('scene.xml',x);z.file('manifest.json',man);
+    for(const n of Object.keys(alZip.files)){const o=alZip.files[n];if(!o.dir&&n!=='scene.xml'&&n!=='manifest.json')z.file(n,await o.async('uint8array'))}
+    blob=await z.generateAsync({type:'blob',compression:'DEFLATE'});fn=alName+'-beat.zip'}
+  const k=beats.length-ts.length,d=window.claude&&await claude.use('downloads');
+  const done=()=>{xd=true;stp();toast('Đã xuất file');am(alIsXml?(k>0?'Đã đặt {n} bookmark ({k} beat nằm ngoài độ dài dự án nên bị bỏ, bật "Kéo dài" nếu muốn giữ). Nhập file .xml vào Alight Motion.':'Đã đặt {n} bookmark. Nhập file .xml vào Alight Motion.'):(k>0?'Đã đặt {n} bookmark ({k} beat nằm ngoài độ dài dự án nên bị bỏ, bật "Kéo dài" nếu muốn giữ). Đổi đuôi .zip thành .alight rồi nhập vào Alight Motion.':'Đã đặt {n} bookmark. Đổi đuôi .zip thành .alight rồi nhập vào Alight Motion.'),{n:ts.length,k})};
+  if(!d){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;a.click();return done()}
+  try{await d.save({filename:fn,data:blob});done()}
   catch(err){am(err&&err.code==='declined'?'Bạn đã huỷ lưu file.':'Không lưu được file: {e}',{e:(err&&err.message)||Tx('lỗi không rõ')})}};
 document.querySelectorAll('[aria-label]').forEach(e=>{if(!e.title&&e.tagName!=='CANVAS')e.title=e.getAttribute('aria-label')});stp();
 const HN={"mode": "Thông minh: bám theo nhạc. Đều: theo BPM cố định. Từng cú: theo tiếng đập.", "sens": "Ít vạch quá thì kéo lên.", "off": "Hình lắc sớm hay trễ thì chỉnh.", "fps": "Chọn giống dự án.", "skip": "Không đặt vạch chỗ im lặng.", "sq": "Hình bị ép dẹp bao nhiêu.", "du": "Hình lắc lâu bao nhiêu.", "rt": "Hình nghiêng bao nhiêu.", "sw": "Hình trượt ngang bao nhiêu.", "jh": "Hình bật lên cao bao nhiêu. 0 là không nhảy.", "bar": "Lắc mạnh hơn sau mỗi vài beat.", "alt": "Mỗi lần lắc đổi bên.", "shape": "Chỉ để xem trước.", "sws": "Chỉ để xem trước.", "ext": "Bật nếu nhạc dài hơn dự án.", "half": "Nhịp bị gấp đôi hoặc chậm một nửa thì bấm.", "every": "Chỉ lấy một phần beat, ví dụ mỗi 2 beat.", "first": "Beat nào trong nhóm được lấy."};for(const k in HN){const e=document.getElementById(k);if(!e)continue;const r=e.closest('.rw,.chk,.row');if(!r)continue;const h=document.createElement('small');h.className='hn';h.textContent=HN[k];r.appendChild(h)}
